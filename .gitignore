@@ -24,3 +24,5 @@ Thumbs.db
 # IDEs
 .vscode/
 .idea/
+# Web app session key
+.sesskey
