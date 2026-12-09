@@ -45,6 +45,10 @@ def _rule_to_dict(rule: SettlementRule) -> dict:
         "ak_high": rule.ak_high,
         "z_low": rule.z_low,
         "ak_low": rule.ak_low,
+        "review_column": rule.review_column,
+        "value_to_review": rule.value_to_review,
+        "z_greater_than_threshold": rule.z_greater_than_threshold,
+        "z_lower_than_threshold": rule.z_lower_than_threshold,
         "mark_am": rule.mark_am,
         "mark_aq": rule.mark_aq,
         "copy_z_to_ak": rule.copy_z_to_ak,
@@ -54,6 +58,15 @@ def _rule_to_dict(rule: SettlementRule) -> dict:
 
 
 def _dict_to_rule(rule: dict) -> SettlementRule:
+    # Older rules.json files didn't save these fields. Fall back to the
+    # built-in default for the same prefix so those rules keep their logic.
+    default = next((r for r in DEFAULT_SETTLEMENT_RULES if r.prefix == rule["prefix"]), None)
+
+    def fallback(key: str, empty):
+        if key in rule:
+            return rule[key]
+        return getattr(default, key) if default else empty
+
     return SettlementRule(
         prefix=rule["prefix"],
         balance_threshold=rule["balance_threshold"],
@@ -61,6 +74,10 @@ def _dict_to_rule(rule: dict) -> SettlementRule:
         ak_high=rule["ak_high"],
         z_low=rule["z_low"],
         ak_low=rule["ak_low"],
+        review_column=fallback("review_column", None),
+        value_to_review=fallback("value_to_review", ""),
+        z_greater_than_threshold=fallback("z_greater_than_threshold", False),
+        z_lower_than_threshold=fallback("z_lower_than_threshold", False),
         mark_am=rule.get("mark_am", False),
         mark_aq=rule.get("mark_aq", False),
         copy_z_to_ak=rule.get("copy_z_to_ak", False),

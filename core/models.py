@@ -1,4 +1,5 @@
 from dataclasses import dataclass, field
+from openpyxl.utils import column_index_from_string
 
 
 DELIVERY_REQUIRES_PASSWORD = "requires_password"
@@ -48,6 +49,35 @@ class FilterSettings:
     Extend this dataclass to add more user-configurable filter parameters
     in the future (e.g. recent_payment_days)."""
     low_balance_threshold: float = 100.0
+
+
+DEFAULT_SETTLEMENT_COLUMNS: dict[str, str] = {
+    "customer_prefix": "Q",   # tlc_customer — rule prefix lookup
+    "balance":         "L",   # tlc_current0
+    "sif_pct":         "Z",   # SIF %
+    "settlement":      "M",   # Settlement amount (balance * SIF %)
+    "min_payment":     "N",
+    "max_term":        "O",
+    "lump_sum_pct":    "AK",  # Lump Sum %
+    "lump_sum":        "AL",  # Lump Sum Offer (balance * Lump Sum %)
+    "prelit":          "AM",  # Pre-Litigation mark
+    "precharge_off":   "AQ",  # Pre-Charge Off mark
+}
+
+
+@dataclass
+class SettlementSettings:
+    """Global settings for the settlement logic, persisted to
+    data/settlement_settings.json.
+    sif_cutoff: SIF % compared against by rules with
+        "SIF > threshold" / "SIF < threshold" enabled (was hard-coded 0.45).
+    columns: column letters the settlement logic reads and writes."""
+    sif_cutoff: float = 0.45
+    columns: dict[str, str] = field(default_factory=lambda: dict(DEFAULT_SETTLEMENT_COLUMNS))
+
+    def col(self, key: str) -> int:
+        """1-based column index for a named settlement column."""
+        return column_index_from_string(self.columns[key])
 
 
 @dataclass
