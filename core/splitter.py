@@ -53,7 +53,12 @@ def protect_xlsx_with_password(wb, password:str):
     return encrypted_buffer.read()
 
 
-def split_and_protect(processed_wb, output_folder, passwords:dict, progress_callback, status_callback):
+def build_company_files(processed_wb, passwords:dict, default_password:str = "", timestamp:str | None = None,
+                        progress_callback=None, status_callback=None) -> list[tuple[str, bytes]]:
+    """Splits the processed workbook per company (col A) and returns the
+    files in memory as (filename, bytes). Files are password-protected
+    according to each company's CompanyPassword entry; the default
+    password is used when the company has none of its own."""
     def update(pct: float, msg: str):
         if status_callback:
             status_callback(msg)
@@ -61,27 +66,22 @@ def split_and_protect(processed_wb, output_folder, passwords:dict, progress_call
             progress_callback(pct)
 
     ws = processed_wb.active
-    timestamp:str = datetime.now().strftime("%Y_%m_%d_%H_%M")
-    directory_path:str = f"{output_folder}/{timestamp}"
-    os.makedirs(directory_path, exist_ok=True)
-    created_files = []
+    if timestamp is None:
+        timestamp = datetime.now().strftime("%Y_%m_%d_%H_%M")
     companies:list = get_unique_dsc_company(ws)
     if not companies:
         update(0.0, "Warning: Couldn't get companies.")
+        return []
     num_companies:int = len(companies)
 
     progress:float = 0.88
     update(progress, f"{num_companies} found and ready to process.")
+    step:float = (1.00 - progress) / num_companies
 
-    # Load default password from AppSettings
-    app_settings = load_app_settings()
-    default_password = app_settings.default_password
-
-    for i, company in enumerate(companies):
-        calc_i:float = (1.00-progress)/num_companies
+    files:list[tuple[str, bytes]] = []
+    for company in companies:
         company_wb = build_export_workbook(source_ws=ws, company_value=company)
         filename = f"{company}_TLC_{timestamp}.xlsx"
-        filepath = os.path.join(directory_path, filename)
         company_pwd = passwords.get(company)
 
         # Determine which password to use: company-specific or default
@@ -90,14 +90,33 @@ def split_and_protect(processed_wb, output_folder, passwords:dict, progress_call
             pwd_to_use = company_pwd.password
 
         if company_pwd and company_pwd.requires_password:
-            protected_file = protect_xlsx_with_password(company_wb, pwd_to_use)
-            with open(filepath, "wb") as f:
-                f.write(protected_file)
-            created_files.append(filepath)
+            if not pwd_to_use:
+                raise ValueError(f"{company} requires a password but none is set (no default password either).")
+            files.append((filename, protect_xlsx_with_password(company_wb, pwd_to_use)))
         else:
-            company_wb.save(filepath)
-            created_files.append(filepath)
-        progress+=calc_i
+            buffer = io.BytesIO()
+            company_wb.save(buffer)
+            files.append((filename, buffer.getvalue()))
+        progress += step
         update(progress, f"{company} complete")
     update(1.0, "Process complete...")
+    return files
+
+
+def split_and_protect(processed_wb, output_folder, passwords:dict, progress_callback, status_callback):
+    timestamp:str = datetime.now().strftime("%Y_%m_%d_%H_%M")
+    directory_path:str = f"{output_folder}/{timestamp}"
+    os.makedirs(directory_path, exist_ok=True)
+
+    # Load default password from AppSettings
+    default_password = load_app_settings().default_password
+
+    files = build_company_files(processed_wb, passwords, default_password, timestamp,
+                                progress_callback, status_callback)
+    created_files = []
+    for filename, content in files:
+        filepath = os.path.join(directory_path, filename)
+        with open(filepath, "wb") as f:
+            f.write(content)
+        created_files.append(filepath)
     return created_files

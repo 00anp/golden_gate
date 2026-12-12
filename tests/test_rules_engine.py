@@ -133,10 +133,6 @@ def test_save_then_load_round_trips_core_fields(rules_path):
            ("ABC", 1234, 0.41, 0.36, 0.51, 0.46, True, True, False, "test")
 
 
-@pytest.mark.xfail(strict=True, reason="BUG: rules.json drops review_column, "
-                   "value_to_review, z_greater_than_threshold and "
-                   "z_lower_than_threshold, so FFAM/GAM/SMF/VIL/CKS/CAV lose "
-                   "their special logic once rules are saved")
 def test_save_then_load_keeps_special_flags(rules_path):
     save_rules(DEFAULT_SETTLEMENT_RULES, DEFAULT_PAYMENT_TIERS)
     loaded, _ = load_rules()

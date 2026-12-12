@@ -88,19 +88,28 @@ def apply_payment_terms(ws, row:int, settlement, payment_tiers, settings: Settle
 
 
 def process_file(input_path:str, progress_callback=None, status_callback=None)-> tuple[openpyxl.Workbook, dict[str, int]]:
+    if status_callback:
+        status_callback("Opening file...")
+    if progress_callback:
+        progress_callback(0.0)
+    wb = openpyxl.load_workbook(input_path)
+    return process_workbook(wb, progress_callback, status_callback)
+
+
+def process_workbook(wb:openpyxl.Workbook, progress_callback=None, status_callback=None)-> tuple[openpyxl.Workbook, dict[str, int]]:
+    """Applies the business rules to an already-loaded workbook (in place).
+    Used by process_file (desktop) and by the web app, which loads the
+    workbook from an upload and may remove rows before processing."""
 
     def update(pct: float, msg: str):
         if status_callback:
             status_callback(msg)
         if progress_callback:
             progress_callback(pct)
-    
 
     settlement_rules, payment_tiers = load_rules()
     settings = load_settlement_settings()
     c = settings.col
-    update(0.0, "Opening file...")
-    wb = openpyxl.load_workbook(input_path) 
     ws = wb.active
 
     rules_applied: dict[str, int] = {}

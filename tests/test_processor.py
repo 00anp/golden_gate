@@ -1,6 +1,7 @@
 import pytest
 
 from core.helpers import HEADERS, col_letter_to_index
+from core.models import SettlementSettings
 from core.processor import apply_payment_terms, apply_settlement_rules, process_file
 from tests.conftest import cell, make_sheet
 
@@ -8,7 +9,7 @@ from tests.conftest import cell, make_sheet
 def run_rule(rules, **row):
     """Apply settlement rules to a one-row sheet and return (Z, AK, AM, AQ)."""
     _, ws = make_sheet([row])
-    apply_settlement_rules(ws, 2, rules)
+    apply_settlement_rules(ws, 2, rules, SettlementSettings())
     return cell(ws, 2, "Z"), cell(ws, 2, "AK"), cell(ws, 2, "AM"), cell(ws, 2, "AQ")
 
 
@@ -138,13 +139,13 @@ def test_numeric_prefix_does_not_crash(default_rules):
 ])
 def test_payment_terms(default_tiers, prefix, settlement, payment, term):
     _, ws = make_sheet([{"Q": prefix}])
-    apply_payment_terms(ws, 2, settlement, default_tiers)
+    apply_payment_terms(ws, 2, settlement, default_tiers, SettlementSettings())
     assert (cell(ws, 2, "N"), cell(ws, 2, "O")) == (payment, term)
 
 
 def test_payment_terms_no_tier_leaves_cells(default_tiers):
     _, ws = make_sheet([{"Q": "OLU1", "N": "keep", "O": "keep"}])
-    apply_payment_terms(ws, 2, -5, default_tiers)
+    apply_payment_terms(ws, 2, -5, default_tiers, SettlementSettings())
     assert (cell(ws, 2, "N"), cell(ws, 2, "O")) == ("keep", "keep")
 
 

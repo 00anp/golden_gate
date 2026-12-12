@@ -119,3 +119,25 @@ def get_prefix_analysis(ws, settlement_rules) -> list[dict]:
     # Sort: no-rule entries first, then descending count
     result.sort(key=lambda x: (x["has_rule"], -x["count"]))
     return result
+
+
+def remove_rows(ws, rows_to_remove: set[int]) -> int:
+    """Removes the given data rows (1-based, header is row 1) from `ws`.
+    Shifts the remaining rows up in a single pass instead of calling
+    ws.delete_rows() once per row, which is very slow on large sheets.
+    Only cell values are moved. Returns the number of rows removed."""
+    to_remove = {r for r in rows_to_remove if 2 <= r <= ws.max_row}
+    if not to_remove:
+        return 0
+    last_row = ws.max_row
+    max_col = ws.max_column
+    write_row = min(to_remove)
+    for read_row in range(write_row, last_row + 1):
+        if read_row in to_remove:
+            continue
+        if read_row != write_row:
+            for col in range(1, max_col + 1):
+                ws.cell(write_row, col).value = ws.cell(read_row, col).value
+        write_row += 1
+    ws.delete_rows(write_row, last_row - write_row + 1)
+    return len(to_remove)
