@@ -1,0 +1,15 @@
+{
+  "sif_cutoff": 0.45,
+  "columns": {
+    "customer_prefix": "Q",
+    "balance": "L",
+    "sif_pct": "Z",
+    "settlement": "M",
+    "min_payment": "N",
+    "max_term": "O",
+    "lump_sum_pct": "AK",
+    "lump_sum": "AL",
+    "prelit": "AM",
+    "precharge_off": "AQ"
+  }
+}

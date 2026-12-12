@@ -59,11 +59,11 @@ def open_settlement_dialog(
         value=rule.copy_z_to_ak if rule else False,
     )
     z_greater_check = ft.Checkbox(
-        label="SIF > threshold",
+        label="SIF > cutoff",
         value=rule.z_greater_than_threshold if rule else False,
     )
     z_lower_check = ft.Checkbox(
-        label="SIF < threshold",
+        label="SIF < cutoff",
         value=rule.z_lower_than_threshold if rule else False,
     )
 
@@ -83,6 +83,10 @@ def open_settlement_dialog(
             z_greater_than_threshold = z_greater_check.value,
             z_lower_than_threshold   = z_lower_check.value,
             description              = description_field.value.strip(),
+            # Not editable in this dialog: keep what the rule already had
+            review_column            = rule.review_column if rule else None,
+            value_to_review          = rule.value_to_review if rule else "",
+            enabled                  = rule.enabled if rule else True,
         )
 
         # Save to rules.json
