@@ -1,5 +1,6 @@
 import json
 import os
+from collections.abc import Sequence
 from core.models import SettlementRule, PaymentTier
 
 
@@ -139,16 +140,41 @@ def save_rules(settlement_rules:list, payment_tiers:list):
         json.dump(data, f, indent=2, ensure_ascii=False)
 
 
-def get_rule(settlement_rules:list, prefix:str) -> SettlementRule | None:
-    """Returns rule based on prefix"""
+def matching_rules(settlement_rules: Sequence[SettlementRule], prefix: str) -> list[SettlementRule]:
+    """Enabled rules whose prefix is the start of `prefix` (col Q),
+    in their original order."""
     prefix_upper = prefix.upper()
-    for rule in settlement_rules:
-        if prefix_upper.startswith(rule.prefix):
-            return rule
-    return None
+    return [r for r in settlement_rules if r.enabled and prefix_upper.startswith(r.prefix.upper())]
 
 
-def get_payment_tier(payment_tier:list, settlement: float) -> PaymentTier | None:
+def get_rule(settlement_rules: Sequence[SettlementRule], prefix: str) -> SettlementRule | None:
+    """First enabled rule whose prefix matches. Disabled rules are ignored."""
+    matches = matching_rules(settlement_rules, prefix)
+    return matches[0] if matches else None
+
+
+def select_rule(settlement_rules: Sequence[SettlementRule], prefix: str, balance: float) -> SettlementRule | None:
+    """Picks the rule for one account.
+
+    Only enabled rules whose prefix matches are considered, and the longest
+    (most specific) prefix wins. When several rules share that prefix, e.g.
+    VIL with thresholds 5,000 and 20,000, the one with the highest threshold
+    that the balance reaches is used; balances below every threshold use
+    the rule with the lowest threshold."""
+    matches = matching_rules(settlement_rules, prefix)
+    if not matches:
+        return None
+    longest = max(len(r.prefix) for r in matches)
+    same_prefix = [r for r in matches if len(r.prefix) == longest]
+    if len(same_prefix) == 1:
+        return same_prefix[0]
+    reached = [r for r in same_prefix if balance >= r.balance_threshold]
+    if reached:
+        return max(reached, key=lambda r: r.balance_threshold)
+    return min(same_prefix, key=lambda r: r.balance_threshold)
+
+
+def get_payment_tier(payment_tier: Sequence[PaymentTier], settlement: float) -> PaymentTier | None:
     """Returns threshold based on settlement."""
     for tier in payment_tier:
         if tier.min_settlement <= settlement <= tier.max_settlement:

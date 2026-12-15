@@ -38,15 +38,19 @@ def safe_float(value) -> float:
         return 0.0
 
 
-def safe_str(value) -> str:
+def safe_str(value: object) -> str:
+    """Cell value as trimmed upper-case text ("" for empty cells).
+    Numbers are converted to text instead of crashing."""
     if value is None:
         return ""
-    else:
-        return value.strip().upper()
+    return str(value).strip().upper()
 
 
-def ceiling(value:float) -> int:
-    return math.ceil(value)
+def ceiling(value: float) -> int:
+    """Rounds up to the next whole number. The value is first rounded to
+    6 decimals so float noise (200 * 0.55 = 110.00000000000001) does not
+    push an exact amount up by one."""
+    return math.ceil(round(value, 6))
 
 
 def col_letter_to_index(letter: str) -> int:

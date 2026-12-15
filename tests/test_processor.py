@@ -117,9 +117,6 @@ def test_prefix_is_trimmed_and_case_insensitive(default_rules):
     assert run_rule(default_rules, Q="  rsg77 ", L=100, Z=0.3) == (0.60, 0.55, "X", None)
 
 
-@pytest.mark.xfail(strict=True, raises=AttributeError,
-                   reason="BUG: safe_str calls .strip() on numbers, so a numeric "
-                   "cell in column Q (or A) crashes processing")
 def test_numeric_prefix_does_not_crash(default_rules):
     assert run_rule(default_rules, Q=12345, L=100, Z=0.4) == (0.4, 0.4, None, None)
 
@@ -227,8 +224,6 @@ def test_callbacks_reach_completion(use_default_rules, sample_file):
     assert status[-1] == "Business logic applied successfully."
 
 
-@pytest.mark.xfail(strict=True, reason="BUG: float error in ceil(balance * pct); "
-                   "200 * 0.55 = 110.00000000000001 rounds up to 111")
 def test_lump_sum_no_float_overshoot(use_default_rules, sample_file):
     ws = process_file(sample_file([{"Q": "RSG1", "L": 200, "Z": 0.3}]))[0].active
     assert cell(ws, 2, "AL") == 110

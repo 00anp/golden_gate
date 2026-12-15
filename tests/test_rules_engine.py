@@ -44,8 +44,6 @@ def test_get_rule_first_match_wins():
     assert get_rule(rules, "VIL1").description == "first"
 
 
-@pytest.mark.xfail(strict=True, reason="BUG: get_rule ignores rule.enabled, so "
-                   "unchecking a rule in the Rules tab has no effect")
 def test_get_rule_skips_disabled_rules():
     rules = [SettlementRule("OLU", 5000, 0.45, 0.40, 0.50, 0.45, enabled=False)]
     assert get_rule(rules, "OLU1") is None
@@ -137,3 +135,40 @@ def test_save_then_load_keeps_special_flags(rules_path):
     save_rules(DEFAULT_SETTLEMENT_RULES, DEFAULT_PAYMENT_TIERS)
     loaded, _ = load_rules()
     assert loaded == DEFAULT_SETTLEMENT_RULES
+
+
+# ------------------------------------------------------------ select_rule
+
+from core.rules_engine import select_rule  # noqa: E402
+
+VIL_RULES = [
+    SettlementRule("VIL", 5000, 0.45, 0.40, 0.50, 0.45, description="standard"),
+    SettlementRule("VIL", 20000, 0.45, 0.40, 0, 0, description="high balance"),
+]
+
+
+@pytest.mark.parametrize("balance, expected", [
+    (100, "standard"),
+    (5000, "standard"),
+    (19999.99, "standard"),
+    (20000, "high balance"),
+    (50000, "high balance"),
+])
+def test_select_rule_uses_threshold_for_duplicate_prefix(balance, expected):
+    assert select_rule(VIL_RULES, "VIL123", balance).description == expected
+
+
+def test_select_rule_skips_disabled():
+    rules = [VIL_RULES[0], SettlementRule("VIL", 20000, 0.45, 0.40, 0, 0, enabled=False)]
+    assert select_rule(rules, "VIL1", 30000).description == "standard"
+
+
+def test_select_rule_prefers_longest_prefix():
+    rules = [SettlementRule("CA", 0, 0.1, 0.1, 0.1, 0.1, description="short"),
+             SettlementRule("CAV", 0, 0.2, 0.2, 0.2, 0.2, description="long")]
+    assert select_rule(rules, "CAV9", 10).description == "long"
+    assert select_rule(rules, "CAQ9", 10).description == "short"
+
+
+def test_select_rule_none():
+    assert select_rule(VIL_RULES, "ZZZ", 10) is None

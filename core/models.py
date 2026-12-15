@@ -23,6 +23,7 @@ class SettlementRule:
     value_to_review: str = ""
     enabled: bool = True
     description: str = ""
+    id: int | None = None   # database id (web app); None for JSON-backed rules
 
 
 @dataclass
@@ -32,6 +33,7 @@ class PaymentTier:
     min_payment: float
     max_term_default: int
     max_term_lpl: int
+    id: int | None = None   # database id (web app)
 
 
 @dataclass

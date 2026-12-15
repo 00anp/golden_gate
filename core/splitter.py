@@ -1,8 +1,12 @@
-import os
 import io
+import os
+from collections.abc import Callable
+from datetime import datetime
+
 import msoffcrypto
 import openpyxl
-from datetime import datetime
+
+from core.models import CompanyPassword
 from core.helpers import EXPORT_COLUMNS, col_letter_to_index, safe_str
 from core.app_settings import load_app_settings
 
@@ -53,50 +57,69 @@ def protect_xlsx_with_password(wb, password:str):
     return encrypted_buffer.read()
 
 
-def build_company_files(processed_wb, passwords:dict, default_password:str = "", timestamp:str | None = None,
-                        progress_callback=None, status_callback=None) -> list[tuple[str, bytes]]:
+PasswordFor = Callable[[str], str | None]
+"""Given a company (col A), returns the password to protect its file with,
+or None to leave the file without a password."""
+
+
+def workbook_bytes(wb: openpyxl.Workbook, password: str | None) -> bytes:
+    """Serialises a workbook, encrypted when a password is given."""
+    if password:
+        return protect_xlsx_with_password(wb, password)
+    buffer = io.BytesIO()
+    wb.save(buffer)
+    return buffer.getvalue()
+
+
+def company_filename(company: str, timestamp: str) -> str:
+    return f"{company}_TLC_{timestamp}.xlsx"
+
+
+def desktop_password_for(passwords: dict[str, CompanyPassword], default_password: str) -> PasswordFor:
+    """Password policy of the desktop app: companies listed in passwords.json
+    are protected with their own password or the default one."""
+    def password_for(company: str) -> str | None:
+        entry = passwords.get(company)
+        if entry is None or not entry.requires_password:
+            return None
+        password = entry.password or default_password
+        if not password:
+            raise ValueError(f"{company} requires a password but none is set (no default password either).")
+        return password
+    return password_for
+
+
+def build_company_files(
+    processed_wb: openpyxl.Workbook,
+    password_for: PasswordFor,
+    timestamp: str | None = None,
+    progress_callback: Callable[[float], None] | None = None,
+    status_callback: Callable[[str], None] | None = None,
+) -> list[tuple[str, bytes]]:
     """Splits the processed workbook per company (col A) and returns the
-    files in memory as (filename, bytes). Files are password-protected
-    according to each company's CompanyPassword entry; the default
-    password is used when the company has none of its own."""
-    def update(pct: float, msg: str):
+    files in memory as (filename, bytes), each protected with
+    password_for(company)."""
+    def update(pct: float, msg: str) -> None:
         if status_callback:
             status_callback(msg)
         if progress_callback:
             progress_callback(pct)
 
     ws = processed_wb.active
-    if timestamp is None:
-        timestamp = datetime.now().strftime("%Y_%m_%d_%H_%M")
-    companies:list = get_unique_dsc_company(ws)
+    stamp = timestamp or datetime.now().strftime("%Y_%m_%d_%H_%M")
+    companies: list[str] = get_unique_dsc_company(ws)
     if not companies:
         update(0.0, "Warning: Couldn't get companies.")
         return []
-    num_companies:int = len(companies)
 
-    progress:float = 0.88
-    update(progress, f"{num_companies} found and ready to process.")
-    step:float = (1.00 - progress) / num_companies
+    progress: float = 0.88
+    update(progress, f"{len(companies)} found and ready to process.")
+    step: float = (1.00 - progress) / len(companies)
 
-    files:list[tuple[str, bytes]] = []
+    files: list[tuple[str, bytes]] = []
     for company in companies:
         company_wb = build_export_workbook(source_ws=ws, company_value=company)
-        filename = f"{company}_TLC_{timestamp}.xlsx"
-        company_pwd = passwords.get(company)
-
-        # Determine which password to use: company-specific or default
-        pwd_to_use = default_password
-        if company_pwd and company_pwd.password:
-            pwd_to_use = company_pwd.password
-
-        if company_pwd and company_pwd.requires_password:
-            if not pwd_to_use:
-                raise ValueError(f"{company} requires a password but none is set (no default password either).")
-            files.append((filename, protect_xlsx_with_password(company_wb, pwd_to_use)))
-        else:
-            buffer = io.BytesIO()
-            company_wb.save(buffer)
-            files.append((filename, buffer.getvalue()))
+        files.append((company_filename(company, stamp), workbook_bytes(company_wb, password_for(company))))
         progress += step
         update(progress, f"{company} complete")
     update(1.0, "Process complete...")
@@ -111,8 +134,8 @@ def split_and_protect(processed_wb, output_folder, passwords:dict, progress_call
     # Load default password from AppSettings
     default_password = load_app_settings().default_password
 
-    files = build_company_files(processed_wb, passwords, default_password, timestamp,
-                                progress_callback, status_callback)
+    files = build_company_files(processed_wb, desktop_password_for(passwords, default_password),
+                                timestamp, progress_callback, status_callback)
     created_files = []
     for filename, content in files:
         filepath = os.path.join(directory_path, filename)
