@@ -26,3 +26,6 @@ Thumbs.db
 .idea/
 # Web app session key
 .sesskey
+
+# Web app data: SQLite database and keys
+instance/

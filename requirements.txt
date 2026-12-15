@@ -19,3 +19,6 @@ repath==0.9.0
 six==1.17.0
 typing_extensions==4.15.0
 python-fasthtml==0.15.2
+pyotp==1.6.6
+segno==1.6.6
+argon2-cffi==25.1.0

@@ -1,35 +1,55 @@
-# Golden Gate web app (FastHTML)
+# Razo LLC web app (FastHTML)
 
-Web version of the desktop app. It reuses `core/` (business rules, filters,
-split and password protection) and `ui/services/` (rules, passwords, history),
-and reads/writes the same `data/` folder as the desktop app.
+Processes the collections export: review flagged rows, apply the business
+rules, split per company, protect the files and download them as one ZIP.
 
-## Run
+## Layers
+
+| Folder | What it holds |
+| --- | --- |
+| `core/` | Business logic. Pure, typed functions (`core/settlement.py`, `rules_engine.py`, `filter_engine.py`, `splitter.py`). No web, no database. |
+| `web/services/` | Use cases: sign-in and 2FA, processing jobs, review pagination, form parsing. |
+| `web/repositories/`, `web/db.py` | SQLite storage (users, rules, tiers, settings, SFTP companies, history). |
+| `web/security/` | Argon2 password hashing, Fernet encryption, Google Authenticator codes, login lockout. |
+| `web/routes/` | HTTP endpoints. |
+| `web/ui/` | Layout, icons and small components. |
+
+## First run
 
 ```bash
 pip install -r requirements.txt
-python -m web.app            # open http://127.0.0.1:5001
+python -m web.cli create-admin admin      # asks for the admin password (min. 12 characters)
+python -m web.app                         # open http://127.0.0.1:5001
 ```
 
-Only this computer can open it by default. To use it from other computers on
-the local network, set a login password:
+1. Sign in as the admin and scan the QR code with Google Authenticator.
+   The admin account only sees the **Users** page: create the users there.
+2. Each user signs in with the temporary password and scans their own QR code.
+3. A user sets the file password on **Passwords** (and the SFTP companies)
+   before processing the first file.
+
+Lost phone: `python -m web.cli reset-2fa <username>`, or the admin resets it
+from the Users page.
+
+## Data and secrets
+
+Everything is stored in `instance/` (git-ignored, or `RAZO_DATA_DIR`):
+
+* `razo.db`: SQLite database. On first run it imports rules, tiers, the low
+  balance threshold, the SIF cutoff and the SFTP companies from `data/*.json`.
+* `encryption.key`: encrypts the file password and authenticator keys.
+  **Back it up together with `razo.db`**; without it they can't be read.
+* `session.key`: signs the login cookie.
+
+## Settings
+
+`HOST` (default `127.0.0.1`), `PORT` (5001), `MAX_UPLOAD_MB` (50),
+`SESSION_HOURS` (8), `RAZO_DATA_DIR`. To open it from other computers on the
+local network use `HOST=0.0.0.0`; every user still needs password + code.
+
+## Tests
 
 ```bash
-APP_PASSWORD='choose-a-password' HOST=0.0.0.0 python -m web.app
+pip install -r requirements-dev.txt
+python -m pytest
 ```
-
-The app refuses to listen on the network without `APP_PASSWORD`.
-Other settings: `PORT` (default 5001), `MAX_UPLOAD_MB` (default 50).
-
-## Flow
-
-1. **File**: upload the `.xlsx` export.
-2. **Review**: tick PDC/PCC, recent PRM/PPA and low-balance rows to remove.
-3. **Analysis**: see prefixes (col Q) without a rule, exclude prefixes or add rules.
-4. **Process**: rules are applied, the sheet is split per company and protected;
-   download everything as one ZIP.
-
-Uploaded files live in a private temp folder and are deleted after the ZIP is
-downloaded or after 1 hour. Nothing is written inside the repo except the
-same `data/*.json` files the desktop app uses (`data/passwords.json` is
-git-ignored). htmx and Pico CSS are served from `web/static`, so no CDN is used.
