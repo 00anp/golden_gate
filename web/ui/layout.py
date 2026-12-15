@@ -95,8 +95,9 @@ USER_NAV: tuple[NavItem, ...] = (
     ("/passwords", "Passwords", "lock"),
     ("/rules", "Business Rules", "rules"),
     ("/records", "Records", "records"),
+    ("/account", "Account", "key"),
 )
-ADMIN_NAV: tuple[NavItem, ...] = (("/admin/users", "Users", "users"),)
+ADMIN_NAV: tuple[NavItem, ...] = (("/admin/users", "Users", "users"), ("/account", "Account", "key"))
 
 
 def sidebar(items: Sequence[NavItem], active: str) -> Aside:

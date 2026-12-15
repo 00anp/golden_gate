@@ -66,3 +66,46 @@ def test_matched_step_window():
     assert matched_step(secret, code, now) == now // STEP_SECONDS
     assert matched_step(secret, code, now + 10 * STEP_SECONDS) is None
     assert matched_step(secret, "12345", now) is None
+
+
+def test_change_own_password(connect):
+    with connect() as conn:
+        auth.create_user(conn, "maria", "Temporary12345", temporary=True)
+        user = users_repo.get_by_username(conn, "maria")
+        assert user.must_change_password
+        assert "current password" in auth.change_own_password(conn, user, "wrong", "NewPassword678", "NewPassword678")
+        assert "match" in auth.change_own_password(conn, user, "Temporary12345", "NewPassword678", "Other")
+        assert "different" in auth.change_own_password(conn, user, "Temporary12345", "Temporary12345",
+                                                       "Temporary12345")
+        assert "at least" in auth.change_own_password(conn, user, "Temporary12345", "short", "short")
+        assert auth.change_own_password(conn, user, "Temporary12345", "NewPassword678", "NewPassword678") is None
+        user = users_repo.get_by_id(conn, user.id)
+        assert not user.must_change_password
+        assert auth.check_password(conn, "maria", "NewPassword678").status == "ok"
+        assert auth.check_password(conn, "maria", "Temporary12345").status == "invalid"
+
+
+def test_admin_reset_makes_password_temporary(connect):
+    with connect() as conn:
+        auth.create_user(conn, "maria", "LongEnough123")
+        user = users_repo.get_by_username(conn, "maria")
+        assert auth.reset_password(conn, user.id, "Temporary12345") is None
+        assert users_repo.get_by_id(conn, user.id).must_change_password
+
+
+def test_old_database_gets_new_column(tmp_path):
+    import sqlite3
+    from web.db import init_db, make_connect
+    db = tmp_path / "old.db"
+    raw = sqlite3.connect(db)
+    raw.execute("CREATE TABLE users (id INTEGER PRIMARY KEY, username TEXT NOT NULL UNIQUE COLLATE NOCASE,"
+                " password_hash TEXT NOT NULL, role TEXT NOT NULL, totp_secret_enc TEXT, totp_pending_enc TEXT,"
+                " totp_last_step INTEGER NOT NULL DEFAULT 0, active INTEGER NOT NULL DEFAULT 1,"
+                " created_at TEXT NOT NULL DEFAULT (datetime('now')))")
+    raw.execute("INSERT INTO users (username, password_hash, role) VALUES ('old', 'x', 'user')")
+    raw.commit()
+    raw.close()
+    connect = make_connect(db)
+    init_db(connect, db)
+    with connect() as conn:
+        assert users_repo.get_by_username(conn, "old").must_change_password is False

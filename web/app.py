@@ -26,7 +26,7 @@ from web.config import APP_NAME, ensure_data_dir, load_config  # noqa: E402
 from web.context import AppContext  # noqa: E402
 from web.db import init_db, make_connect  # noqa: E402
 from web.repositories import users as users_repo  # noqa: E402
-from web.routes import admin, auth, passwords, process, records, rules  # noqa: E402
+from web.routes import account, admin, auth, passwords, process, records, rules  # noqa: E402
 from web.security.crypto import load_or_create_key, make_cipher  # noqa: E402
 
 PUBLIC_PATHS: tuple[str, ...] = (r"/login", r"/login/2fa", r"/login/setup-2fa", r"/favicon\.ico",
@@ -53,8 +53,10 @@ def require_login(req: Request, sess) -> RedirectResponse | None:
         return RedirectResponse("/login", status_code=303)
     req.scope["user"] = user
     path = req.url.path
-    if path == "/logout":
+    if path in ("/logout", "/account"):
         return None
+    if user.must_change_password:   # temporary password from the admin
+        return RedirectResponse("/account", status_code=303)
     if user.role == "admin" and not path.startswith("/admin"):
         return RedirectResponse("/admin/users", status_code=303)
     if user.role != "admin" and path.startswith("/admin"):
@@ -93,7 +95,7 @@ app, rt = fast_app(
     middleware=(Middleware(SecurityHeaders),),
 )
 
-for module in (auth, admin, process, rules, passwords, records):
+for module in (auth, account, admin, process, rules, passwords, records):
     module.register(rt, ctx)
 
 

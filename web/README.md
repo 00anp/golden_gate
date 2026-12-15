@@ -24,7 +24,8 @@ python -m web.app                         # open http://127.0.0.1:5001
 
 1. Sign in as the admin and scan the QR code with Google Authenticator.
    The admin account only sees the **Users** page: create the users there.
-2. Each user signs in with the temporary password and scans their own QR code.
+2. Each user signs in with the temporary password, scans their own QR code and
+   must choose their own password. Users can change it any time on **Account**.
 3. A user sets the file password on **Passwords** (and the SFTP companies)
    before processing the first file.
 

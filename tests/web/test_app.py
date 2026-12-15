@@ -49,8 +49,13 @@ def test_full_flow(client_and_ctx):
     client.post("/admin/users", data={"username": "maria", "password": "UserPassword456"})
     client.get("/logout")
 
-    r, _ = _login(client, "maria", "UserPassword456")
-    assert r.url.path == "/"
+    r, maria_secret = _login(client, "maria", "UserPassword456")
+    assert r.url.path == "/account"                                   # temporary password must be changed
+    assert client.get("/rules", follow_redirects=True).url.path == "/account"
+    r = client.post("/account", data={"current": "UserPassword456", "new": "MariaOwnPass789",
+                                      "confirm": "MariaOwnPass789"}, follow_redirects=True)
+    assert "Your password was changed." in r.text
+    assert client.get("/", follow_redirects=True).url.path == "/"
     assert client.get("/admin/users", follow_redirects=True).url.path == "/"
 
     client.post("/passwords/file", data={"password": "FileSecret99", "confirm": "FileSecret99"})
@@ -78,3 +83,9 @@ def test_full_flow(client_and_ctx):
     office.decrypt(out)
     assert openpyxl.load_workbook(out).active.max_row == 2   # PDC row removed
     assert "in.xlsx" in client.get("/records").text
+
+    client.get("/logout")
+    r = client.post("/login", data={"username": "maria", "password": "UserPassword456"}, follow_redirects=True)
+    assert "Invalid username or password" in r.text                     # old temporary password is gone
+    r, _ = _login(client, "maria", "MariaOwnPass789", maria_secret, offset=1)
+    assert r.url.path == "/"

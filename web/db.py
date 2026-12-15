@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS users (
     totp_pending_enc TEXT,
     totp_last_step   INTEGER NOT NULL DEFAULT 0,
     active           INTEGER NOT NULL DEFAULT 1,
+    must_change_password INTEGER NOT NULL DEFAULT 0,
     created_at       TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE TABLE IF NOT EXISTS settlement_rules (
@@ -127,10 +128,18 @@ def _import_legacy_json(conn: sqlite3.Connection) -> None:
                              (str(entry["company"]).strip().upper(),))
 
 
+def _migrate(conn: sqlite3.Connection) -> None:
+    """Adds columns introduced after a database was created."""
+    user_columns = {row["name"] for row in conn.execute("PRAGMA table_info(users)")}
+    if "must_change_password" not in user_columns:
+        conn.execute("ALTER TABLE users ADD COLUMN must_change_password INTEGER NOT NULL DEFAULT 0")
+
+
 def init_db(connect: Connect, db_path: Path) -> None:
     is_new = not db_path.exists()
     with connect() as conn:
         conn.executescript(SCHEMA)
+        _migrate(conn)
         conn.execute("PRAGMA journal_mode = WAL")
         _import_legacy_json(conn)
     if is_new:

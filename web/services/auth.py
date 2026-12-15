@@ -77,18 +77,36 @@ def username_problem(conn: sqlite3.Connection, username: str) -> str | None:
     return None
 
 
-def create_user(conn: sqlite3.Connection, username: str, password: str, role: Role = "user") -> str | None:
-    """Creates an account. Returns an error message, or None on success."""
+def create_user(conn: sqlite3.Connection, username: str, password: str, role: Role = "user",
+                temporary: bool = False) -> str | None:
+    """Creates an account. Returns an error message, or None on success.
+    temporary=True makes the user choose a new password at first sign-in."""
     problem = username_problem(conn, username) or password_problem(password)
     if problem:
         return problem
-    users_repo.insert_user(conn, username, hash_password(password), role)
+    users_repo.insert_user(conn, username, hash_password(password), role, must_change_password=temporary)
     return None
 
 
 def reset_password(conn: sqlite3.Connection, user_id: int, password: str) -> str | None:
+    """Admin sets a temporary password; the user must change it at next sign-in."""
     problem = password_problem(password)
     if problem:
         return problem
-    users_repo.set_password_hash(conn, user_id, hash_password(password))
+    users_repo.set_password_hash(conn, user_id, hash_password(password), must_change_password=True)
+    return None
+
+
+def change_own_password(conn: sqlite3.Connection, user: User, current: str, new: str, confirm: str) -> str | None:
+    """A signed-in user changes their password. Returns an error message, or None."""
+    if not verify_password(user.password_hash, current):
+        return "Your current password is not correct."
+    if new != confirm:
+        return "The new passwords don't match."
+    if new == current:
+        return "The new password must be different from the current one."
+    problem = password_problem(new)
+    if problem:
+        return problem
+    users_repo.set_password_hash(conn, user.id, hash_password(new), must_change_password=False)
     return None

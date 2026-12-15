@@ -34,8 +34,8 @@ def icon_link(ico: str, label: str, href: str) -> A:
 
 def password_input(name: str, value: str = "", input_id: str | None = None, **kw: Any) -> Div:
     field_id = input_id or name
-    return Div(Input(type="password", name=name, id=field_id, value=value, autocomplete="new-password",
-                     style="margin:0", **kw),
+    kw.setdefault("autocomplete", "new-password")
+    return Div(Input(type="password", name=name, id=field_id, value=value, style="margin:0", **kw),
                icon_button("eye", "Show or hide password", onclick=f"togglePassword('{field_id}')"),
                cls="inline-form", style="flex-wrap:nowrap")
 

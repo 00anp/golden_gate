@@ -11,8 +11,9 @@ from web.ui.components import button, icon_button
 from web.ui.layout import app_page
 
 MESSAGES: dict[str, str] = {
-    "created": "User created. Give them the temporary password; they set up Google Authenticator on first sign-in.",
-    "password": "Password updated.",
+    "created": "User created. Give them the temporary password; at first sign-in they set up Google Authenticator "
+               "and choose their own password.",
+    "password": "Temporary password set. The user must change it at next sign-in.",
     "2fa": "Two-step verification reset. The user will scan a new QR code at next sign-in.",
     "active": "User status updated.",
 }
@@ -27,6 +28,7 @@ def register(rt, ctx: AppContext) -> None:
             users = users_repo.list_users(conn)
         rows = [Tr(
             Td(u.username), Td(u.role.title()), Td("Active" if u.active else "Disabled"),
+            Td("Temporary" if u.must_change_password else "Set by user"),
             Td("Set up" if u.has_totp else "Pending"), Td(u.created_at[:16]),
             Td(Div(
                 Form(Input(type="password", name="password", placeholder="New password", required=True,
@@ -45,7 +47,7 @@ def register(rt, ctx: AppContext) -> None:
             "Users",
             P(MESSAGES.get(msg, ""), cls="ok") if msg else None,
             P(error, cls="error") if error else None,
-            Table(Thead(Tr(Th("Username"), Th("Role"), Th("Status"), Th("Authenticator"), Th("Created"),
+            Table(Thead(Tr(Th("Username"), Th("Role"), Th("Status"), Th("Password"), Th("Authenticator"), Th("Created"),
                            Th("Actions"))), Tbody(*rows), cls="data"),
             H3("Create user", style="margin-top:24px"),
             Form(Div(Label("Username", Input(name="username", required=True, autocomplete="off")),
@@ -60,7 +62,7 @@ def register(rt, ctx: AppContext) -> None:
     @rt("/admin/users", methods=["post"])
     def create(username: str, password: str):
         with ctx.connect() as conn:
-            error = auth_service.create_user(conn, username, password, "user")
+            error = auth_service.create_user(conn, username, password, "user", temporary=True)
         return RedirectResponse(f"/admin/users?error={quote(error)}" if error else "/admin/users?msg=created",
                                 status_code=303)
 
