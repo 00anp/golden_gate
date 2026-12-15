@@ -45,7 +45,9 @@ Everything is stored in `instance/` (git-ignored, or `RAZO_DATA_DIR`):
 ## Settings
 
 `HOST` (default `127.0.0.1`), `PORT` (5001), `MAX_UPLOAD_MB` (50),
-`SESSION_HOURS` (8), `RAZO_DATA_DIR`. To open it from other computers on the
+`SESSION_HOURS` (8), `RAZO_DATA_DIR`, `SECURE_COOKIES` (true behind HTTPS).
+
+Production deploy (DigitalOcean + Docker + HTTPS): see [DEPLOY.md](../DEPLOY.md). To open it from other computers on the
 local network use `HOST=0.0.0.0`; every user still needs password + code.
 
 ## Tests

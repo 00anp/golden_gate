@@ -70,6 +70,11 @@ class SecurityHeaders(BaseHTTPMiddleware):
         response.headers.setdefault("X-Frame-Options", "DENY")
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("Referrer-Policy", "same-origin")
+        response.headers.setdefault("Content-Security-Policy",
+                                    "default-src 'self'; script-src 'self' 'unsafe-inline'; "
+                                    "style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'")
+        if request.url.path.startswith(("/login", "/account", "/admin", "/passwords")):
+            response.headers.setdefault("Cache-Control", "no-store")
         return response
 
 
@@ -90,6 +95,7 @@ app, rt = fast_app(
     secret_key=_session_key(),
     max_age=config.session_hours * 3600,
     same_site="strict",
+    sess_https_only=config.secure_cookies,
     session_cookie="razo_session",
     title=APP_NAME,
     middleware=(Middleware(SecurityHeaders),),
@@ -101,4 +107,6 @@ for module in (auth, account, admin, process, rules, passwords, records):
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run("web.app:app", host=config.host, port=config.port, reload=False)
+    # One process: jobs and login lockouts are kept in memory.
+    uvicorn.run("web.app:app", host=config.host, port=config.port, reload=False, workers=1,
+                proxy_headers=True, forwarded_allow_ips=os.environ.get("FORWARDED_ALLOW_IPS", "127.0.0.1"))

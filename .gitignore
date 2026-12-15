@@ -29,3 +29,7 @@ Thumbs.db
 
 # Web app data: SQLite database and keys
 instance/
+
+# Deploy
+.env
+backups/

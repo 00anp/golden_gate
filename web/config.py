@@ -15,6 +15,7 @@ class AppConfig:
     port: int
     max_upload_mb: int
     session_hours: int
+    secure_cookies: bool  # True behind HTTPS (production): cookie only sent over HTTPS
 
     @property
     def db_path(self) -> Path:
@@ -36,6 +37,7 @@ def load_config(env: Mapping[str, str] = os.environ) -> AppConfig:
         port=int(env.get("PORT", "5001")),
         max_upload_mb=int(env.get("MAX_UPLOAD_MB", "50")),
         session_hours=int(env.get("SESSION_HOURS", "8")),
+        secure_cookies=env.get("SECURE_COOKIES", "").strip().lower() in ("1", "true", "yes"),
     )
 
 
