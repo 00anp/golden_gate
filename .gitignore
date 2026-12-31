@@ -33,3 +33,6 @@ instance/
 # Deploy
 .env
 backups/
+
+# Excel macro (built with python -m excel.build)
+excel/dist/
